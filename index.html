@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>60 Ways to Love You</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #100906;
+    color: #ffe1b9;
+    font-family: Georgia, serif;
+    overflow: hidden;
+}
+
+canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+h1 {
+    position: absolute;
+    top: 20px;
+    width: 100%;
+    text-align: center;
+    font-weight: normal;
+    font-size: 24px;
+    pointer-events: none;
+}
+
+.message {
+    position: absolute;
+    bottom: 30px;
+    width: 100%;
+    text-align: center;
+    pointer-events: none;
+    padding: 15px;
+    background: linear-gradient(transparent, #100906);
+}
+
+#word {
+    font-size: clamp(26px, 6vw, 44px);
+    text-shadow: 0 0 20px #e8a75c;
+}
+
+#language {
+    color: #c7a17b;
+    margin-top: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-size: 13px;
+}
+
+.hint {
+    font-size: 13px;
+    color: #b8a08a;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<h1>Every language. One love. ♡</h1>
+
+<div class="message">
+    <div id="word">I love you</div>
+    <div id="language">English</div>
+    <p class="hint">Move your mouse or touch the portrait</p>
+</div>
+
+<script>
+
+const languages = [
+    ["English", "I love you"],
+    ["Hindi", "मैं तुमसे प्यार करता हूँ"],
+    ["French", "Je t'aime"],
+    ["Spanish", "Te amo"],
+    ["Italian", "Ti amo"],
+    ["German", "Ich liebe dich"],
+    ["Portuguese", "Eu te amo"],
+    ["Japanese", "愛してる"],
+    ["Korean", "사랑해"],
+    ["Chinese", "我爱你"],
+    ["Arabic", "أحبك"],
+    ["Russian", "Я тебя люблю"],
+    ["Bengali", "আমি তোমাকে ভালোবাসি"],
+    ["Punjabi", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],
+    ["Gujarati", "હું તને પ્રેમ કરું છું"],
+    ["Marathi", "मी तुझ्यावर प्रेम करतो"],
+    ["Tamil", "நான் உன்னை காதலிக்கிறேன்"],
+    ["Telugu", "నేను నిన్ను ప్రేమిస్తున్నాను"],
+    ["Kannada", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],
+    ["Malayalam", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],
+    ["Urdu", "میں تم سے محبت کرتا ہوں"],
+    ["Nepali", "म तिमीलाई माया गर्छु"],
+    ["Turkish", "Seni seviyorum"],
+    ["Greek", "Σ' αγαπώ"],
+    ["Dutch", "Ik hou van jou"],
+    ["Swedish", "Jag älskar dig"],
+    ["Norwegian", "Jeg elsker deg"],
+    ["Danish", "Jeg elsker dig"],
+    ["Finnish", "Rakastan sinua"],
+    ["Polish", "Kocham cię"],
+    ["Czech", "Miluji tě"],
+    ["Slovak", "Ľúbim ťa"],
+    ["Romanian", "Te iubesc"],
+    ["Hungarian", "Szeretlek"],
+    ["Ukrainian", "Я тебе кохаю"],
+    ["Hebrew", "אני אוהב אותך"],
+    ["Persian", "دوستت دارم"],
+    ["Thai", "ผมรักคุณ"],
+    ["Vietnamese", "Anh yêu em"],
+    ["Indonesian", "Aku cinta kamu"],
+    ["Malay", "Saya cinta padamu"],
+    ["Filipino", "Mahal kita"],
+    ["Swahili", "Nakupenda"],
+    ["Zulu", "Ngiyakuthanda"],
+    ["Irish", "Is breá liom tú"],
+    ["Hawaiian", "Aloha au iā ʻoe"],
+    ["Icelandic", "Ég elska þig"],
+    ["Estonian", "Ma armastan sind"],
+    ["Latvian", "Es tevi mīlu"],
+    ["Lithuanian", "Aš tave myliu"],
+    ["Croatian", "Volim te"],
+    ["Bulgarian", "Обичам те"],
+    ["Albanian", "Të dua"],
+    ["Basque", "Maite zaitut"],
+    ["Azerbaijani", "Mən səni sevirəm"],
+    ["Kazakh", "Мен сені жақсы көремін"],
+    ["Sinhala", "මම ඔයාට ආදරෙයි"],
+    ["Khmer", "ខ្ញុំស្រឡាញ់អ្នក"],
+    ["Lao", "ຂ້ອຍຮັກເຈົ້າ"],
+    ["Burmese", "မင်းကိုချစ်တယ်"]
+];
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const W = 720;
+const H = 960;
+
+const mosaic = document.createElement("canvas");
+mosaic.width = W;
+mosaic.height = H;
+
+const mctx = mosaic.getContext("2d");
+
+let mouse = null;
+let index = 0;
+let lastChange = 0;
+let ready = false;
+let startTime = 0;
+
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+const img = new Image();
+
+img.onload = function () {
+
+    const sample = document.createElement("canvas");
+    sample.width = W;
+    sample.height = H;
+
+    const sctx = sample.getContext("2d");
+    sctx.drawImage(img, 0, 0, W, H);
+
+    const pixels = sctx.getImageData(0, 0, W, H).data;
+
+    mctx.fillStyle = "black";
+    mctx.fillRect(0, 0, W, H);
+
+    mctx.fillStyle = "white";
+    mctx.font = "bold 7px Georgia, serif";
+
+    for (let y = 7; y < H; y += 8) {
+
+        let x = 0;
+
+        while (x < W) {
+
+            const text = languages[
+                Math.floor(Math.random() * languages.length)
+            ][1];
+
+            mctx.fillText(text, x, y);
+            x += mctx.measureText(text).width + 2;
+        }
+    }
+
+    const glyphs = mctx.getImageData(0, 0, W, H);
+
+    for (let i = 0; i < glyphs.data.length; i += 4) {
+
+        const light = Math.pow(pixels[i] / 255, 0.85);
+        const ink = glyphs.data[i] / 255;
+        const value = Math.min(255, 12 + light * (25 + 255 * ink));
+
+        glyphs.data[i] = value;
+        glyphs.data[i + 1] = value * 0.82;
+        glyphs.data[i + 2] = value * 0.58;
+        glyphs.data[i + 3] = 255;
+    }
+
+    mctx.putImageData(glyphs, 0, 0);
+
+    ready = true;
+    startTime = performance.now();
+};
+
+img.onerror = function () {
+    document.getElementById("word").textContent =
+        "Portrait image could not load";
+};
+
+img.src = "portrait-map.jpg";
+
+function changeLanguage() {
+
+    index = (index + 1) % languages.length;
+
+    document.getElementById("word").textContent =
+        languages[index][1];
+
+    document.getElementById("language").textContent =
+        languages[index][0];
+}
+
+canvas.addEventListener("pointermove", function (e) {
+
+    mouse = { x: e.clientX, y: e.clientY };
+
+    if (Date.now() - lastChange > 400) {
+        changeLanguage();
+        lastChange = Date.now();
+    }
+});
+
+canvas.addEventListener("pointerdown", function (e) {
+    mouse = { x: e.clientX, y: e.clientY };
+    changeLanguage();
+    lastChange = Date.now();
+});
+
+canvas.addEventListener("pointerleave", () => mouse = null);
+canvas.addEventListener("pointercancel", () => mouse = null);
+canvas.addEventListener("pointerup", e => {
+    if (e.pointerType !== "mouse") mouse = null;
+});
+
+function animate(now) {
+
+    ctx.fillStyle = "#100906";
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+
+    if (ready) {
+
+        const fit = Math.min(
+            innerWidth / W,
+            innerHeight * 0.88 / H
+        );
+
+        const zoom = 1 + 8 * Math.exp(-(now - startTime) / 650);
+
+        const width = W * fit * zoom;
+        const height = H * fit * zoom;
+
+        const x = (innerWidth - width) / 2;
+        const y = innerHeight * 0.43 - height / 2;
+
+        ctx.drawImage(mosaic, x, y, width, height);
+
+        if (mouse) {
+
+            const radius = Math.min(85, innerWidth * 0.20);
+            const magnification = 3;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(mouse.x, mouse.y, radius, 0, Math.PI * 2);
+            ctx.clip();
+
+            ctx.drawImage(
+                mosaic,
+                mouse.x + (x - mouse.x) * magnification,
+                mouse.y + (y - mouse.y) * magnification,
+                width * magnification,
+                height * magnification
+            );
+
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(mouse.x, mouse.y, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = "#d9ac76";
+            ctx.stroke();
+
+            ctx.font = "bold 22px Georgia";
+            ctx.textAlign = "center";
+            ctx.shadowColor = "#e8a75c";
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = "#ffe1b9";
+
+            ctx.fillText(
+                languages[index][1],
+                innerWidth / 2,
+                Math.max(85, mouse.y - radius - 15),
+                innerWidth - 30
+            );
+
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+
+</script>
+<audio id="bgMusic" src="music.mpeg" loop preload="auto"></audio>
+
+<button id="musicBtn" style="
+    position: fixed;
+    top: 15px;
+    right: 15px;
+    z-index: 100;
+    background: #20140e;
+    color: #ffe1b9;
+    border: 1px solid #d9ac76;
+    border-radius: 50px;
+    padding: 12px 18px;
+    cursor: pointer;
+">
+    ♫ Play Music
+</button>
+
+<script>
+const music = document.getElementById("bgMusic");
+const musicBtn = document.getElementById("musicBtn");
+
+music.volume = 0.6;
+
+function playMusic() {
+    music.play().then(() => {
+        musicBtn.textContent = "♫ Pause Music";
+    }).catch(() => {
+        musicBtn.textContent = "♫ Play Music";
+    });
+}
+
+document.getElementById("canvas")
+    .addEventListener("click", playMusic, { once: true });
+
+musicBtn.addEventListener("click", function () {
+    if (music.paused) {
+        playMusic();
+    } else {
+        music.pause();
+        musicBtn.textContent = "♫ Play Music";
+    }
+});
+</script>
+
+</body>
+</html>
