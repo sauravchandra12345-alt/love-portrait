@@ -3,67 +3,135 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
+
 <title>60 Ways to Love You</title>
 
 <style>
+
 * {
     box-sizing: border-box;
 }
 
-body {
+html, body {
     margin: 0;
-    background: #100906;
-    color: #ffe1b9;
-    font-family: Georgia, serif;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
+    background: #100906;
+    color: #ffe2b8;
+    font-family: Georgia, serif;
+    overscroll-behavior: none;
 }
 
 canvas {
-    position: absolute;
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
     touch-action: none;
+    cursor: crosshair;
 }
 
-h1 {
-    position: absolute;
-    top: 20px;
+.heading {
+    position: fixed;
+    top: 55px;
+    left: 0;
     width: 100%;
     text-align: center;
-    font-weight: normal;
-    font-size: 24px;
     pointer-events: none;
+    z-index: 5;
+}
+
+.heading h1 {
+    font-size: clamp(19px, 4vw, 30px);
+    font-weight: normal;
+    margin: 0;
+    text-shadow: 0 0 20px #a46c3c;
+}
+
+.heading p {
+    font-size: 11px;
+    letter-spacing: 5px;
+    color: #d4ac79;
 }
 
 .message {
-    position: absolute;
-    bottom: 30px;
+    position: fixed;
+    bottom: 0;
+    left: 0;
     width: 100%;
+    padding: 45px 20px 25px;
     text-align: center;
     pointer-events: none;
-    padding: 15px;
-    background: linear-gradient(transparent, #100906);
+    background: linear-gradient(
+        transparent,
+        rgba(16,9,6,0.94)
+    );
+    z-index: 5;
 }
 
 #word {
-    font-size: clamp(26px, 6vw, 44px);
-    text-shadow: 0 0 20px #e8a75c;
+    font-size: clamp(25px, 6vw, 44px);
+    text-shadow: 0 0 25px #e6a359;
+    overflow-wrap: anywhere;
 }
 
 #language {
-    color: #c7a17b;
-    margin-top: 10px;
-    letter-spacing: 3px;
+    margin-top: 8px;
+    color: #c5a17e;
+    letter-spacing: 4px;
+    font-size: 11px;
     text-transform: uppercase;
-    font-size: 13px;
+}
+
+#count {
+    color: #b28d66;
+    font-size: 11px;
+    margin-top: 10px;
 }
 
 .hint {
-    font-size: 13px;
     color: #b8a08a;
+    font-size: 12px;
 }
+
+.control {
+    position: fixed;
+    top: 15px;
+    z-index: 20;
+    background: rgba(30,18,12,0.9);
+    color: #ffe1b9;
+    border: 1px solid #a77b50;
+    border-radius: 50px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+#musicBtn {
+    right: 15px;
+}
+
+#replayBtn {
+    left: 15px;
+}
+
+#loading {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #100906;
+    color: #ffe1b9;
+    font-size: 24px;
+    z-index: 30;
+    pointer-events: none;
+    transition: opacity 1s;
+}
+
 </style>
 </head>
 
@@ -71,13 +139,34 @@ h1 {
 
 <canvas id="canvas"></canvas>
 
-<h1>Every language. One love. ♡</h1>
+<div class="heading">
+    <h1>Every language. One love. ♡</h1>
+    <p>FOR YOU, ALWAYS</p>
+</div>
 
 <div class="message">
     <div id="word">I love you</div>
     <div id="language">English</div>
-    <p class="hint">Move your mouse or touch the portrait</p>
+    <div id="count">01 / 60</div>
+    <p class="hint">
+        Click or tap to zoom • Drag to explore
+    </p>
 </div>
+
+<button class="control" id="musicBtn">
+    ♫ Play Music
+</button>
+
+<button class="control" id="replayBtn">
+    ↻ Replay
+</button>
+
+<div id="loading">
+    A little surprise for you...
+</div>
+
+<audio id="music" src="music.mpeg"
+       loop preload="auto"></audio>
 
 <script>
 
@@ -144,94 +233,214 @@ const languages = [
     ["Burmese", "မင်းကိုချစ်တယ်"]
 ];
 
+// Canvas configuration
+
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
 const W = 720;
 const H = 960;
 
+const resolution = innerWidth < 650 ? 2 : 3;
+
 const mosaic = document.createElement("canvas");
-mosaic.width = W;
-mosaic.height = H;
+mosaic.width = W * resolution;
+mosaic.height = H * resolution;
 
 const mctx = mosaic.getContext("2d");
 
-let mouse = null;
+const rows = [];
+const rowHeight = 6.2;
+const fontSize = 5.7;
+
+let ready = false;
 let index = 0;
 let lastChange = 0;
-let ready = false;
+
 let startTime = 0;
+let previousTime = 0;
+
+let cameraZoom = 1;
+let cameraX = 0.5;
+let cameraY = 0.45;
+
+let targetZoom = 1;
+let targetX = 0.5;
+let targetY = 0.45;
+
+let zoomUntil = 0;
+let pressed = false;
+let lastPointer = null;
+
+let view = null;
+
+const clamp = (v, min, max) =>
+    Math.max(min, Math.min(max, v));
 
 function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const dpr = Math.min(
+        window.devicePixelRatio || 1, 2
+    );
+
     canvas.width = innerWidth * dpr;
     canvas.height = innerHeight * dpr;
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 window.addEventListener("resize", resize);
 resize();
 
+// Prepare portrait
+
 const img = new Image();
 
 img.onload = function () {
 
-    const sample = document.createElement("canvas");
-    sample.width = W;
-    sample.height = H;
+    try {
 
-    const sctx = sample.getContext("2d");
-    sctx.drawImage(img, 0, 0, W, H);
+        const sample = document.createElement("canvas");
 
-    const pixels = sctx.getImageData(0, 0, W, H).data;
+        sample.width = mosaic.width;
+        sample.height = mosaic.height;
 
-    mctx.fillStyle = "black";
-    mctx.fillRect(0, 0, W, H);
+        const sctx = sample.getContext("2d");
 
-    mctx.fillStyle = "white";
-    mctx.font = "bold 7px Georgia, serif";
+        sctx.drawImage(
+            img, 0, 0,
+            sample.width,
+            sample.height
+        );
 
-    for (let y = 7; y < H; y += 8) {
+        const pixels = sctx.getImageData(
+            0, 0, sample.width, sample.height
+        ).data;
 
-        let x = 0;
+        function brightness(x, y) {
 
-        while (x < W) {
+            const px = clamp(
+                Math.floor(x * resolution),
+                0, sample.width - 1
+            );
 
-            const text = languages[
-                Math.floor(Math.random() * languages.length)
-            ][1];
+            const py = clamp(
+                Math.floor(y * resolution),
+                0, sample.height - 1
+            );
 
-            mctx.fillText(text, x, y);
-            x += mctx.measureText(text).width + 2;
+            return pixels[
+                (py * sample.width + px) * 4
+            ] / 255;
         }
+
+        mctx.fillStyle = "#000";
+        mctx.fillRect(
+            0, 0, mosaic.width, mosaic.height
+        );
+
+        mctx.setTransform(
+            resolution, 0, 0,
+            resolution, 0, 0
+        );
+
+        mctx.font = `bold ${fontSize}px Georgia, serif`;
+        mctx.fillStyle = "#fff";
+
+        for (let y = rowHeight; y < H; y += rowHeight) {
+
+            let x = -Math.random() * 20;
+
+            const row = [];
+
+            while (x < W) {
+
+                const text = languages[
+                    Math.floor(
+                        Math.random() * languages.length
+                    )
+                ][1];
+
+                const width = mctx.measureText(text).width;
+
+                const light = (
+                    brightness(x, y - 2) +
+                    brightness(x + width / 2, y - 2) +
+                    brightness(x + width, y - 2)
+                ) / 3;
+
+                row.push({
+                    text: text,
+                    x: x,
+                    y: y,
+                    width: width,
+                    light: light
+                });
+
+                mctx.fillText(text, x, y);
+
+                x += width + 1.5;
+            }
+
+            rows.push(row);
+        }
+
+        mctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        const glyphs = mctx.getImageData(
+            0, 0,
+            mosaic.width,
+            mosaic.height
+        );
+
+        for (
+            let i = 0;
+            i < glyphs.data.length;
+            i += 4
+        ) {
+
+            const light = Math.pow(
+                pixels[i] / 255, 0.78
+            );
+
+            const ink = glyphs.data[i] / 255;
+
+            const value = Math.min(
+                255,
+                12 + light * (25 + 255 * ink)
+            );
+
+            glyphs.data[i] = value;
+            glyphs.data[i + 1] = value * 0.83;
+            glyphs.data[i + 2] = value * 0.61;
+            glyphs.data[i + 3] = 255;
+        }
+
+        mctx.putImageData(glyphs, 0, 0);
+
+        ready = true;
+        startTime = performance.now();
+
+        document.getElementById("loading").style.opacity = "0";
+
+    } catch (error) {
+
+        document.getElementById("loading").textContent =
+            "Unable to prepare portrait. Please refresh.";
+
+        console.error(error);
     }
-
-    const glyphs = mctx.getImageData(0, 0, W, H);
-
-    for (let i = 0; i < glyphs.data.length; i += 4) {
-
-        const light = Math.pow(pixels[i] / 255, 0.85);
-        const ink = glyphs.data[i] / 255;
-        const value = Math.min(255, 12 + light * (25 + 255 * ink));
-
-        glyphs.data[i] = value;
-        glyphs.data[i + 1] = value * 0.82;
-        glyphs.data[i + 2] = value * 0.58;
-        glyphs.data[i + 3] = 255;
-    }
-
-    mctx.putImageData(glyphs, 0, 0);
-
-    ready = true;
-    startTime = performance.now();
 };
 
 img.onerror = function () {
-    document.getElementById("word").textContent =
-        "Portrait image could not load";
+
+    document.getElementById("loading").textContent =
+        "portrait-map.jpg could not be loaded.";
 };
 
 img.src = "portrait-map.jpg";
+
+// Multilingual text
 
 function changeLanguage() {
 
@@ -242,91 +451,338 @@ function changeLanguage() {
 
     document.getElementById("language").textContent =
         languages[index][0];
+
+    document.getElementById("count").textContent =
+        String(index + 1).padStart(2, "0") + " / 60";
 }
 
-canvas.addEventListener("pointermove", function (e) {
+// Sharp vector text during deep zoom
 
-    mouse = { x: e.clientX, y: e.clientY };
+function drawSharpWords(v, introMix) {
 
-    if (Date.now() - lastChange > 400) {
-        changeLanguage();
-        lastChange = Date.now();
+    const scale = v.w / W;
+
+    const minX = -v.x / scale;
+    const maxX = (innerWidth - v.x) / scale;
+
+    const minY = -v.y / scale;
+    const maxY = (innerHeight - v.y) / scale;
+
+    ctx.save();
+
+    ctx.translate(v.x, v.y);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = "#100906";
+
+    ctx.fillRect(
+        Math.max(0, minX),
+        Math.max(0, minY),
+        Math.min(W, maxX) - Math.max(0, minX),
+        Math.min(H, maxY) - Math.max(0, minY)
+    );
+
+    ctx.font = `bold ${fontSize}px Georgia, serif`;
+
+    for (const row of rows) {
+
+        if (!row.length) continue;
+
+        if (
+            row[0].y < minY - 10 ||
+            row[0].y > maxY + 10
+        ) continue;
+
+        for (const item of row) {
+
+            if (
+                item.x + item.width < minX ||
+                item.x > maxX
+            ) continue;
+
+            const light =
+                item.light * introMix +
+                0.65 * (1 - introMix);
+
+            const v = Math.min(
+                255,
+                18 + 237 * Math.pow(light, 0.8)
+            );
+
+            ctx.fillStyle =
+                `rgb(${v},${v * 0.84},${v * 0.64})`;
+
+            ctx.fillText(
+                item.text,
+                item.x,
+                item.y
+            );
+        }
     }
-});
 
-canvas.addEventListener("pointerdown", function (e) {
-    mouse = { x: e.clientX, y: e.clientY };
+    ctx.restore();
+}
+
+// Camera controls
+
+function focusOn(e) {
+
+    if (!view) return;
+
+    targetX = clamp(
+        (e.clientX - view.x) / view.w,
+        0.06, 0.94
+    );
+
+    targetY = clamp(
+        (e.clientY - view.y) / view.h,
+        0.06, 0.94
+    );
+}
+
+canvas.addEventListener("pointerdown", e => {
+
+    if (!ready) return;
+
+    pressed = true;
+
+    focusOn(e);
+
+    targetZoom = 11;
+
+    lastPointer = {
+        x: e.clientX,
+        y: e.clientY
+    };
+
+    canvas.setPointerCapture(e.pointerId);
+
     changeLanguage();
-    lastChange = Date.now();
+
+    lastChange = performance.now();
+
 });
 
-canvas.addEventListener("pointerleave", () => mouse = null);
-canvas.addEventListener("pointercancel", () => mouse = null);
-canvas.addEventListener("pointerup", e => {
-    if (e.pointerType !== "mouse") mouse = null;
+canvas.addEventListener("pointermove", e => {
+
+    if (!ready) return;
+
+    if (
+        pressed &&
+        lastPointer &&
+        view
+    ) {
+
+        targetX = clamp(
+            targetX -
+            (e.clientX - lastPointer.x) / view.w,
+            0.06, 0.94
+        );
+
+        targetY = clamp(
+            targetY -
+            (e.clientY - lastPointer.y) / view.h,
+            0.06, 0.94
+        );
+
+        lastPointer = {
+            x: e.clientX,
+            y: e.clientY
+        };
+    }
+
+    if (performance.now() - lastChange > 350) {
+
+        changeLanguage();
+
+        lastChange = performance.now();
+    }
+
 });
+
+window.addEventListener("pointerup", () => {
+
+    if (pressed) {
+
+        pressed = false;
+
+        zoomUntil = performance.now() + 4500;
+    }
+
+    lastPointer = null;
+});
+
+canvas.addEventListener("pointercancel", () => {
+
+    pressed = false;
+    zoomUntil = 0;
+    lastPointer = null;
+
+});
+
+canvas.addEventListener("wheel", e => {
+
+    if (!ready) return;
+
+    e.preventDefault();
+
+    focusOn(e);
+
+    targetZoom = clamp(
+        cameraZoom * Math.exp(-e.deltaY * 0.002),
+        1, 15
+    );
+
+    zoomUntil = performance.now() + 4500;
+
+}, { passive: false });
+
+// Cinematic animation
 
 function animate(now) {
+
+    const dt = Math.min(
+        50,
+        now - (previousTime || now)
+    );
+
+    previousTime = now;
 
     ctx.fillStyle = "#100906";
     ctx.fillRect(0, 0, innerWidth, innerHeight);
 
     if (ready) {
 
+        const elapsed = now - startTime;
+
+        if (!pressed && now > zoomUntil) {
+
+            targetZoom = 1;
+            targetX = 0.5;
+            targetY = 0.45;
+        }
+
+        const smooth =
+            1 - Math.exp(-dt / 650);
+
+        cameraZoom +=
+            (targetZoom - cameraZoom) * smooth;
+
+        cameraX +=
+            (targetX - cameraX) * smooth;
+
+        cameraY +=
+            (targetY - cameraY) * smooth;
+
         const fit = Math.min(
-            innerWidth / W,
-            innerHeight * 0.88 / H
+            innerWidth * 0.98 / W,
+            innerHeight * 0.91 / H
         );
 
-        const zoom = 1 + 8 * Math.exp(-(now - startTime) / 650);
+        // Large cinematic opening zoom-out
+
+        const openingZoom =
+            1 + 24 * Math.exp(-elapsed / 1400);
+
+        const zoom = Math.max(
+            openingZoom,
+            cameraZoom
+        );
 
         const width = W * fit * zoom;
         const height = H * fit * zoom;
 
-        const x = (innerWidth - width) / 2;
-        const y = innerHeight * 0.43 - height / 2;
+        view = {
+            x: innerWidth / 2 - width * cameraX,
+            y: innerHeight * 0.43 - height * cameraY,
+            w: width,
+            h: height
+        };
 
-        ctx.drawImage(mosaic, x, y, width, height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
 
-        if (mouse) {
+        // High-resolution portrait at normal zoom
 
-            const radius = Math.min(85, innerWidth * 0.20);
-            const magnification = 3;
+        ctx.drawImage(
+            mosaic,
+            view.x,
+            view.y,
+            view.w,
+            view.h
+        );
+
+        // Redraw typography at the actual screen resolution
+        // during close-ups instead of enlarging blurry pixels
+
+        if (zoom > 2.5) {
 
             ctx.save();
-            ctx.beginPath();
-            ctx.arc(mouse.x, mouse.y, radius, 0, Math.PI * 2);
-            ctx.clip();
 
-            ctx.drawImage(
-                mosaic,
-                mouse.x + (x - mouse.x) * magnification,
-                mouse.y + (y - mouse.y) * magnification,
-                width * magnification,
-                height * magnification
+            ctx.globalAlpha = clamp(
+                (zoom - 2.5) / 2,
+                0, 1
+            );
+
+            drawSharpWords(
+                view,
+                clamp(elapsed / 2400, 0, 1)
             );
 
             ctx.restore();
+        }
 
-            ctx.beginPath();
-            ctx.arc(mouse.x, mouse.y, radius, 0, Math.PI * 2);
-            ctx.strokeStyle = "#d9ac76";
-            ctx.stroke();
+        // Cinematic glow and dark edges
 
-            ctx.font = "bold 22px Georgia";
+        const vignette = ctx.createRadialGradient(
+            innerWidth / 2,
+            innerHeight * 0.43,
+            Math.min(innerWidth, innerHeight) * 0.23,
+            innerWidth / 2,
+            innerHeight * 0.43,
+            Math.max(innerWidth, innerHeight) * 0.7
+        );
+
+        vignette.addColorStop(0, "transparent");
+
+        vignette.addColorStop(
+            1,
+            "rgba(16,9,6,0.66)"
+        );
+
+        ctx.fillStyle = vignette;
+
+        ctx.fillRect(
+            0, 0,
+            innerWidth, innerHeight
+        );
+
+        // Opening love message
+
+        if (elapsed < 2300) {
+
+            ctx.save();
+
+            ctx.globalAlpha =
+                1 - clamp((elapsed - 850) / 1450, 0, 1);
+
+            ctx.font =
+                `bold ${Math.min(innerWidth * 0.12, 85)}px Georgia`;
+
             ctx.textAlign = "center";
-            ctx.shadowColor = "#e8a75c";
-            ctx.shadowBlur = 18;
-            ctx.fillStyle = "#ffe1b9";
+
+            ctx.shadowColor = "#ffb36c";
+            ctx.shadowBlur = 35;
+
+            ctx.fillStyle = "#fff0d0";
 
             ctx.fillText(
-                languages[index][1],
+                "I love you",
                 innerWidth / 2,
-                Math.max(85, mouse.y - radius - 15),
-                innerWidth - 30
+                innerHeight * 0.44
             );
 
-            ctx.shadowBlur = 0;
+            ctx.restore();
         }
     }
 
@@ -335,49 +791,378 @@ function animate(now) {
 
 requestAnimationFrame(animate);
 
-</script>
-<audio id="bgMusic" src="music.mpeg" loop preload="auto"></audio>
+// Replay animation
 
-<button id="musicBtn" style="
-    position: fixed;
-    top: 15px;
-    right: 15px;
-    z-index: 100;
-    background: #20140e;
-    color: #ffe1b9;
-    border: 1px solid #d9ac76;
-    border-radius: 50px;
-    padding: 12px 18px;
-    cursor: pointer;
-">
-    ♫ Play Music
-</button>
+document.getElementById("replayBtn")
+    .addEventListener("click", () => {
 
-<script>
-const music = document.getElementById("bgMusic");
+        if (!ready) return;
+
+        startTime = performance.now();
+
+        cameraZoom = 1;
+        targetZoom = 1;
+
+        cameraX = targetX = 0.5;
+        cameraY = targetY = 0.45;
+
+        pressed = false;
+        zoomUntil = 0;
+
+        index = 0;
+
+        document.getElementById("word").textContent =
+            languages[0][1];
+
+        document.getElementById("language").textContent =
+            languages[0][0];
+
+        document.getElementById("count").textContent =
+            "01 / 60";
+    });
+
+// Background music
+
+const music = document.getElementById("music");
 const musicBtn = document.getElementById("musicBtn");
 
 music.volume = 0.6;
 
+let musicStarted = false;
+
 function playMusic() {
+
     music.play().then(() => {
+
+        musicStarted = true;
+
         musicBtn.textContent = "♫ Pause Music";
+
     }).catch(() => {
+
         musicBtn.textContent = "♫ Play Music";
+
     });
 }
 
-document.getElementById("canvas")
-    .addEventListener("click", playMusic, { once: true });
+canvas.addEventListener("click", () => {
 
-musicBtn.addEventListener("click", function () {
-    if (music.paused) {
+    if (!musicStarted) {
+
         playMusic();
+    }
+});
+
+musicBtn.addEventListener("click", () => {
+
+    if (music.paused) {
+
+        playMusic();
+
     } else {
+
         music.pause();
+
         musicBtn.textContent = "♫ Play Music";
     }
 });
+
+</script>
+
+<script>
+(() => {
+
+    let idleTimer;
+    let touching = false;
+
+    function returnToPortrait() {
+
+        clearTimeout(idleTimer);
+
+        pressed = false;
+        touching = false;
+        zoomUntil = 0;
+
+        targetZoom = 1;
+        targetX = 0.5;
+        targetY = 0.45;
+
+        lastPointer = null;
+    }
+
+    function autoZoom(e, amount = 8) {
+
+        if (!ready) return;
+
+        clearTimeout(idleTimer);
+
+        // End the opening zoom when interaction begins
+        startTime = Math.min(
+            startTime,
+            performance.now() - 15000
+        );
+
+        const fit = Math.min(
+            innerWidth * 0.98 / W,
+            innerHeight * 0.91 / H
+        );
+
+        const width = W * fit;
+        const height = H * fit;
+
+        const left = (innerWidth - width) / 2;
+        const top = innerHeight * 0.43 - height * 0.45;
+
+        // Return when cursor moves away from the portrait
+        if (
+            e.clientX < left ||
+            e.clientX > left + width ||
+            e.clientY < top ||
+            e.clientY > top + height
+        ) {
+
+            returnToPortrait();
+            return;
+        }
+
+        pressed = false;
+
+        targetX = clamp(
+            (e.clientX - left) / width,
+            0.08, 0.92
+        );
+
+        targetY = clamp(
+            (e.clientY - top) / height,
+            0.08, 0.92
+        );
+
+        targetZoom = amount;
+
+        zoomUntil = performance.now() + 1800;
+
+        if (performance.now() - lastChange > 350) {
+
+            changeLanguage();
+            lastChange = performance.now();
+        }
+
+        idleTimer = setTimeout(
+            returnToPortrait,
+            1800
+        );
+    }
+
+    // Hover directly over portrait to zoom
+    canvas.addEventListener("pointermove", e => {
+
+        e.stopImmediatePropagation();
+
+        if (e.pointerType === "mouse") {
+            autoZoom(e, 4.2);
+        } else if (touching) {
+            autoZoom(e, 8);
+        }
+
+    }, true);
+
+    // Touch screen interaction
+    canvas.addEventListener("pointerdown", e => {
+
+        e.stopImmediatePropagation();
+
+        touching = e.pointerType === "touch";
+
+        autoZoom(e, 6.5);
+
+        if (touching) {
+            canvas.setPointerCapture(e.pointerId);
+        }
+
+    }, true);
+
+    canvas.addEventListener("pointerup", e => {
+
+        e.stopImmediatePropagation();
+
+        touching = false;
+
+        clearTimeout(idleTimer);
+
+        idleTimer = setTimeout(
+            returnToPortrait,
+            900
+        );
+
+    }, true);
+
+    canvas.addEventListener(
+        "pointerleave",
+        returnToPortrait,
+        true
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        returnToPortrait,
+        true
+    );
+
+    window.addEventListener(
+        "blur",
+        returnToPortrait
+    );
+
+    window.addEventListener("keydown", e => {
+
+        if (e.key === "Escape") {
+            returnToPortrait();
+        }
+    });
+
+    document.querySelector(".hint").textContent =
+        "Move your mouse or finger to explore";
+
+    returnToPortrait();
+
+})();
+</script>
+
+<script>
+(() => {
+
+    const detailCanvas = document.createElement("canvas");
+
+    const detailCtx = detailCanvas.getContext("2d");
+
+    drawSharpWords = function(v, introMix) {
+
+        const dpr = Math.min(
+            window.devicePixelRatio || 1,
+            1.5
+        );
+
+        const screenW = Math.round(innerWidth * dpr);
+        const screenH = Math.round(innerHeight * dpr);
+
+        if (
+            detailCanvas.width !== screenW ||
+            detailCanvas.height !== screenH
+        ) {
+
+            detailCanvas.width = screenW;
+            detailCanvas.height = screenH;
+        }
+
+        detailCtx.setTransform(
+            dpr, 0, 0, dpr, 0, 0
+        );
+
+        detailCtx.globalCompositeOperation =
+            "source-over";
+
+        detailCtx.globalAlpha = 1;
+
+        detailCtx.clearRect(
+            0, 0, innerWidth, innerHeight
+        );
+
+        const scale = v.w / W;
+
+        const minX = -v.x / scale;
+        const maxX = (innerWidth - v.x) / scale;
+
+        const minY = -v.y / scale;
+        const maxY = (innerHeight - v.y) / scale;
+
+        // Draw sharp text as a mask
+
+        detailCtx.save();
+
+        detailCtx.translate(v.x, v.y);
+
+        detailCtx.scale(scale, scale);
+
+        detailCtx.font =
+            `bold ${fontSize}px Georgia, serif`;
+
+        detailCtx.fillStyle = "#ffffff";
+
+        for (const row of rows) {
+
+            if (!row.length) continue;
+
+            if (
+                row[0].y < minY - 10 ||
+                row[0].y > maxY + 10
+            ) continue;
+
+            for (const item of row) {
+
+                if (
+                    item.x + item.width < minX ||
+                    item.x > maxX
+                ) continue;
+
+                detailCtx.fillText(
+                    item.text,
+                    item.x,
+                    item.y
+                );
+            }
+        }
+
+        detailCtx.restore();
+
+        // Preserve exact photo details inside each letter
+
+        detailCtx.globalCompositeOperation =
+            "source-in";
+
+        detailCtx.drawImage(
+            img,
+            v.x,
+            v.y,
+            v.w,
+            v.h
+        );
+
+        detailCtx.globalCompositeOperation =
+            "source-over";
+
+        // Keep subtle photographic detail under the typography
+
+        ctx.save();
+
+        const originalAlpha = ctx.globalAlpha;
+
+        ctx.fillStyle = "#100906";
+
+        ctx.fillRect(
+            v.x, v.y,
+            v.w, v.h
+        );
+
+        ctx.globalAlpha = originalAlpha * 0.22;
+
+        ctx.drawImage(
+            img,
+            v.x, v.y,
+            v.w, v.h
+        );
+
+        ctx.globalAlpha = originalAlpha;
+
+        ctx.drawImage(
+            detailCanvas,
+            0, 0,
+            innerWidth, innerHeight
+        );
+
+        ctx.restore();
+    };
+
+})();
 </script>
 
 </body>
